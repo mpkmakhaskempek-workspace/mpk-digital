@@ -2572,7 +2572,8 @@ if(resetForm){
    `<section class="glass" style="margin-top:1rem"><div class="portal-toolbar" style="justify-content:space-between;flex-wrap:wrap"><div><div class="eyebrow">DUA UNIT · DUA JALUR PENGAJUAN</div><h3 style="margin:.25rem 0">Alur birokrasi resmi MPK</h3></div><span class="pill-muted">Unit Putra dan Putri dipisahkan</span></div><div class="portal-grid" style="margin-top:1rem;align-items:stretch"><article class="portal-stat"><small>JALUR A · DARI KOMISI</small><strong>Ketua Komisi → Sekretaris → Ketua MPK → Pembina</strong><p>Ketua Komisi dapat mengajukan dokumen internal maupun eksternal untuk komisinya sendiri. Semua pengajuan wajib masuk ke Sekretaris terlebih dahulu, kemudian Ketua MPK, lalu Pembina.</p></article><article class="portal-stat"><small>JALUR B · ATAS NAMA MPK</small><strong>Sekretaris → Ketua MPK → Pembina</strong><p>Pengajuan atas nama MPK dibuat melalui Sekretaris, kemudian diperiksa dan disetujui Ketua MPK, lalu mendapat persetujuan akhir Pembina.</p></article></div><div class="portal-grid" style="margin-top:.8rem"><article class="glass portal-stat"><strong>Internal</strong><p>Proses selesai setelah persetujuan Pembina.</p></article><article class="glass portal-stat"><strong>Eksternal</strong><p>Setelah persetujuan Pembina, dokumen diteruskan kepada pihak yang dituju.</p></article></div><p class="portal-note">Wakil Ketua hanya dapat mengambil alih tugas Ketua berdasarkan izin Ketua MPK dan Pembina sesuai kewenangan jabatan.</p></section>`+
    `<section class="portal-grid" style="margin-top:1rem;align-items:start"><div class="glass"><div class="eyebrow">LAYANAN ADMINISTRASI</div><h3>Buat pengajuan</h3><form id="bureau-form" class="portal-form"><label>Unit pengaju<input name="unit_label" value="Mengikuti unit akun" readonly aria-readonly="true"></label><label>Asal pengajuan<select name="asal" required><option value="komisi">Dari Komisi</option><option value="mpk">Atas nama MPK</option></select></label><label>Jenis layanan<select name="jenis" required><option value="Surat izin kegiatan">Surat izin kegiatan</option><option value="Surat peminjaman tempat/barang">Surat peminjaman tempat/barang</option><option value="Surat tugas">Surat tugas</option><option value="Proposal kegiatan">Proposal kegiatan</option><option value="Laporan kegiatan">Laporan kegiatan</option><option value="Permohonan rekomendasi">Permohonan rekomendasi</option><option value="Lainnya">Lainnya</option></select></label><label>Perihal / judul<input name="judul" required maxlength="180" placeholder="Tuliskan perihal dokumen…"></label><label>Cakupan<select name="cakupan" required><option value="internal">Internal MPK</option><option value="eksternal">Eksternal / pihak luar</option></select></label><label id="bureau-commission-wrap">Komisi pengaju<select name="komisi"><option value="A">Komisi A</option><option value="B">Komisi B</option><option value="C">Komisi C</option><option value="D">Komisi D</option></select></label><label id="bureau-recipient-wrap" hidden>Pihak yang dituju<input name="penerima" maxlength="180" placeholder="Nama instansi / pihak tujuan eksternal"></label><label>Tanggal dibutuhkan<input type="date" name="tanggal"></label><label>Tujuan dan keterangan<textarea name="keterangan" rows="4" maxlength="3000" placeholder="Jelaskan tujuan dan informasi pendukung…"></textarea></label><label>Lampiran (nama berkas)<input type="file" name="lampiran" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"></label><p class="portal-note" id="bureau-access-note">Hak pengajuan mengikuti jabatan dan unit akun. Prototipe ini menyimpan data di browser ini; belum tersinkronisasi ke Supabase.</p><button class="btn p" type="submit">Kirim pengajuan</button><p id="bureau-feedback" class="portal-note" role="status" aria-live="polite"></p></form></div><div class="glass"><div class="eyebrow">HAK AKSES & KEWENANGAN</div><h3>Siapa dapat memproses?</h3><div class="rowi"><b>Ketua Komisi</b><span class="pill-muted">Ajukan internal/eksternal untuk komisinya; wajib melalui Sekretaris</span></div><div class="rowi"><b>Sekretaris</b><span class="pill-muted">Tinjau & teruskan</span></div><div class="rowi"><b>Ketua MPK</b><span class="pill-muted">Periksa & setujui</span></div><div class="rowi"><b>Wakil Ketua</b><span class="pill-muted">Pengganti dengan izin</span></div><div class="rowi"><b>Pembina</b><span class="pill-muted">Persetujuan akhir</span></div><p class="portal-note">Akses Wakil Ketua untuk mengambil alih tugas Ketua harus disertai izin Ketua MPK dan Pembina. Hak akses server tetap perlu ditegakkan melalui Supabase RLS / Edge Function sebelum dipakai operasional.</p></div></section>`+
    `<section class="glass" style="margin-top:1rem"><div class="portal-toolbar" style="justify-content:space-between;flex-wrap:wrap"><div><div class="eyebrow">TRACKING & RIWAYAT</div><h3 style="margin:.2rem 0">Pengajuan dokumen</h3></div><div style="display:flex;gap:.5rem;flex-wrap:wrap"><input id="bureau-search" placeholder="Cari nomor / perihal…" aria-label="Cari pengajuan"><select id="bureau-filter" aria-label="Filter status"><option value="semua">Semua status</option><option value="Diajukan">Diajukan</option><option value="Menunggu pemeriksaan sekretaris">Menunggu sekretaris</option><option value="Menunggu persetujuan Ketua MPK">Menunggu Ketua MPK</option><option value="Menunggu persetujuan Pembina">Menunggu Pembina</option><option value="Perlu revisi">Perlu revisi</option><option value="Ditolak">Ditolak</option><option value="Selesai internal">Selesai internal</option><option value="Diteruskan ke pihak tujuan">Diteruskan eksternal</option></select></div></div><div id="bureau-list" style="margin-top:.8rem"></div></section>`+
-   `<section class="glass" style="margin-top:1rem"><div class="eyebrow">CATATAN IMPLEMENTASI</div><p class="portal-note">Versi ini menerapkan alur dan pembatasan tindakan pada sisi antarmuka sebagai prototipe lokal. Belum ada tabel, Storage bucket, RLS, atau Edge Function birokrasi yang dibuat/diubah. Jangan gunakan sebagai persetujuan resmi sebelum kontrol yang sama dipasang di backend.</p></section>`
+   `<section class="glass" id="cross-unit-panel" style="margin-top:1rem"><div class="portal-toolbar" style="justify-content:space-between;flex-wrap:wrap"><div><div class="eyebrow">KOORDINASI PUTRA × PUTRI</div><h3 style="margin:.2rem 0">Persetujuan Lintas Unit</h3><p class="portal-note">Pengajuan rapat gabungan dan dialektika gabungan diputuskan oleh Ketua unit penerima.</p></div><button class="btn up" id="cross-unit-refresh" type="button">Muat ulang</button></div><div class="cross-unit-create" id="cross-unit-create" style="margin-top:1rem"><form id="cross-unit-form" class="portal-form"><label>Jenis pengajuan<select name="jenis_pengajuan" required><option value="rapat_gabungan">Rapat gabungan</option><option value="dialektika_gabungan">Dialektika gabungan</option></select></label><label>Judul / pokok pembahasan<input name="judul" maxlength="180" required placeholder="Contoh: Rapat koordinasi program kerja Putra–Putri"></label><label>Keterangan<textarea name="keterangan" rows="3" maxlength="3000" placeholder="Tujuan, gambaran agenda, dan keterangan pendukung (opsional)"></textarea></label><button class="btn p" type="submit">Ajukan lintas unit</button></form></div><p id="cross-unit-feedback" class="portal-note" role="status" aria-live="polite">Menghubungkan ke Supabase…</p><div id="cross-unit-list" style="margin-top:.8rem"></div></section>`+
+   `<section class="glass" style="margin-top:1rem"><div class="eyebrow">CATATAN IMPLEMENTASI</div><p class="portal-note">Administrasi Dokumen pada halaman ini masih prototipe lokal yang tersimpan di browser dan belum menjadi arsip bersama di Supabase. Panel Persetujuan Lintas Unit di atas menggunakan RPC Supabase; keputusan dan pembatasan akses tetap diperiksa oleh backend.</p></section>`
   ,()=>head('Ruang Dialektika','Forum kajian, argumentasi, dan pengembangan pemikiran anggota.')+
    card('Ruang gagasan',`<p>Ke depannya anggota dapat membuat tema kajian, menyampaikan argumen, memberi tanggapan, dan merangkum hasil diskusi.</p><p class="portal-note">Fitur ini belum terhubung dengan sistem diskusi atau database.</p>`)
   ,()=>head('AI Assistant MPK','Asisten kerja organisasi untuk membantu administrasi, analisis, dan pengembangan tata kelola.')+
@@ -3045,11 +3046,101 @@ function show(i){if(i===19&&member.role!=='super_admin')return;if(member.operato
   });
   draw();
  }
+
+ function bindCrossUnitApproval(){
+  const root=main.querySelector('#cross-unit-panel');
+  if(!root)return;
+  const form=root.querySelector('#cross-unit-form'),createBox=root.querySelector('#cross-unit-create'),list=root.querySelector('#cross-unit-list'),feedback=root.querySelector('#cross-unit-feedback'),refresh=root.querySelector('#cross-unit-refresh');
+  const unit=String(member.unit||'').toLowerCase(),role=String(member.role||'').toLowerCase();
+  const isChair=role==='ketua',canSubmit=isChair&&(unit==='putra'||unit==='putri');
+  const h=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const unitName=value=>value==='putra'?'Putra':value==='putri'?'Putri':'Tidak diketahui';
+  const decisionName=value=>value==='setuju'?'Setuju':value==='tolak'?'Ditolak':'Menunggu';
+  const statusName=row=>{if(row.status==='menunggu_persetujuan')return 'Menunggu persetujuan unit '+unitName(row.unit_pengaju==='putra'?'putri':'putra');if(row.status==='disetujui')return 'Disetujui unit penerima';if(row.status==='ditolak')return 'Ditolak unit penerima';if(row.status==='dibatalkan')return 'Dibatalkan';return row.status||'Status tidak diketahui'};
+  const setFeedback=(message,isError=false)=>{feedback.textContent=message||'';feedback.style.color=isError?'#e5484d':''};
+  const fmtDate=value=>{if(!value)return'—';const d=new Date(value);return Number.isNaN(d.getTime())?String(value):d.toLocaleString('id-ID',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})};
+  if(!mpkSupabase){setFeedback('Koneksi Supabase belum tersedia. Muat ulang halaman setelah koneksi pulih.',true);list.textContent='Data persetujuan belum dapat dimuat.';return}
+  if(createBox&&!canSubmit){createBox.hidden=true;setFeedback('Form pengajuan hanya tersedia untuk Ketua MPK Putra atau Ketua MPK Putri. Anggota dapat menyampaikan usulan kepada Ketua unitnya.')}
+  if(canSubmit){setFeedback('Pengajuan akan tercatat atas nama unit '+unitName(unit)+'.')}
+  let rows=[];
+  const render=()=>{
+   if(!rows.length){list.innerHTML='<p class="portal-note">Belum ada pengajuan lintas unit.</p>';return}
+   const sorted=[...rows].sort((a,b)=>String(b.created_at||'').localeCompare(String(a.created_at||'')));
+   list.innerHTML=sorted.map(row=>{
+    const mine=row.diajukan_oleh===member.id;
+    const sameUnit=unit===row.unit_pengaju;
+    const mySide=unit==='putra'?'putra':'putri';
+    const myDecision=mySide==='putra'?row.putra_keputusan:row.putri_keputusan;
+    const canDecide=isChair&&(unit==='putra'||unit==='putri')&&!sameUnit&&row.status==='menunggu_persetujuan'&&!myDecision;
+    const putra=row.unit_pengaju==='putra'?'Diajukan':decisionName(row.putra_keputusan),putri=row.unit_pengaju==='putri'?'Diajukan':decisionName(row.putri_keputusan);
+    const kind=row.jenis_pengajuan==='rapat_gabungan'?'Rapat gabungan':row.jenis_pengajuan==='dialektika_gabungan'?'Dialektika gabungan':row.jenis_pengajuan||'Pengajuan';
+    const applicant=mine?'Anda':('Ketua MPK '+unitName(row.unit_pengaju));
+    const actions=canDecide?`<div class="ks-act" style="margin-top:.7rem"><button class="btn p" type="button" data-cross-decision="setuju" data-id="${h(row.id)}">Setujui dari unit ${h(unitName(unit))}</button><button class="btn up" type="button" data-cross-decision="tolak" data-id="${h(row.id)}">Tolak dari unit ${h(unitName(unit))}</button></div>`:'';
+    return `<article class="glass" style="padding:1rem;margin-top:.7rem"><div class="portal-toolbar" style="justify-content:space-between;flex-wrap:wrap"><span class="pill-muted">${h(kind)}</span><span class="pill-muted">${h(statusName(row))}</span></div><h4 style="margin:.65rem 0 .3rem">${h(row.judul)}</h4><p class="portal-note">Diajukan oleh ${h(applicant)} · Unit ${h(unitName(row.unit_pengaju))} · ${h(fmtDate(row.created_at))}</p>${row.keterangan?`<p style="white-space:pre-wrap">${h(row.keterangan)}</p>`:''}<div class="portal-grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-top:.6rem"><div class="portal-stat" style="min-height:auto;padding:.7rem"><small>KEPUTUSAN PUTRA</small><b style="display:block;margin-top:.25rem">${h(putra)}</b></div><div class="portal-stat" style="min-height:auto;padding:.7rem"><small>KEPUTUSAN PUTRI</small><b style="display:block;margin-top:.25rem">${h(putri)}</b></div></div>${actions}</article>`;
+   }).join('');
+  };
+  const load=async()=>{
+   list.innerHTML='<p class="portal-note">Memuat daftar persetujuan lintas unit…</p>';
+   try{
+    const {data,error}=await mpkSupabase.rpc('daftar_persetujuan_lintas_unit');
+    if(error)throw error;
+    rows=Array.isArray(data)?data:[];
+    render();
+    return true;
+   }catch(error){
+    console.error('Gagal memuat persetujuan lintas unit:',error);
+    list.innerHTML='<p class="portal-note">Daftar belum dapat dimuat. Periksa sesi login dan fungsi daftar_persetujuan_lintas_unit di Supabase.</p>';
+    setFeedback('Gagal memuat data: '+(error.message||'Kesalahan tidak diketahui'),true);
+    return false;
+   }
+  };
+  if(form&&canSubmit){
+   form.addEventListener('submit',async event=>{
+    event.preventDefault();
+    const button=form.querySelector('button[type="submit"]');
+    if(button.disabled)return;
+    const values=new FormData(form),jenis=String(values.get('jenis_pengajuan')||''),judul=String(values.get('judul')||'').trim(),keterangan=String(values.get('keterangan')||'').trim();
+    if(!judul){setFeedback('Judul wajib diisi.',true);return}
+    button.disabled=true;setFeedback('Mengirim pengajuan ke Supabase…');
+    try{
+     const {data,error}=await mpkSupabase.rpc('ajukan_persetujuan_lintas_unit',{p_jenis_pengajuan:jenis,p_judul:judul,p_keterangan:keterangan||null});
+     if(error)throw error;
+     form.reset();
+     await load();
+     setFeedback('Pengajuan berhasil dibuat. ID pengajuan: '+String(data||'tersimpan')+'.');
+    }catch(error){
+     console.error('Gagal mengajukan persetujuan lintas unit:',error);
+     setFeedback('Pengajuan gagal: '+(error.message||'Kesalahan tidak diketahui'),true);
+    }finally{button.disabled=false}
+   });
+  }
+  list.addEventListener('click',async event=>{
+   const button=event.target.closest('button[data-cross-decision]');
+   if(!button||!list.contains(button))return;
+   const id=button.dataset.id,decision=button.dataset.crossDecision;
+   if(!id||!['setuju','tolak'].includes(decision))return;
+   if(decision==='tolak'&&!confirm('Tolak pengajuan lintas unit ini dari unit '+unitName(unit)+'?'))return;
+   button.disabled=true;setFeedback('Menyimpan keputusan '+(decision==='setuju'?'persetujuan':'penolakan')+'…');
+   try{
+    const {data,error}=await mpkSupabase.rpc('putuskan_persetujuan_lintas_unit',{p_id:id,p_keputusan:decision});
+    if(error)throw error;
+    await load();
+    setFeedback(data==='disetujui'?'Keputusan tersimpan. Pengajuan disetujui oleh unit penerima.':data==='ditolak'?'Keputusan tersimpan. Pengajuan ditolak.':'Keputusan unit '+unitName(unit)+' berhasil disimpan.');
+   }catch(error){
+    console.error('Gagal menyimpan keputusan lintas unit:',error);
+    setFeedback('Keputusan gagal: '+(error.message||'Periksa kembali hak Ketua dan status pengajuan.'),true);
+    button.disabled=false;
+   }
+  });
+  if(refresh)refresh.addEventListener('click',()=>{setFeedback('Memuat ulang data…');load()});
+  load();
+ }
+
  function bindPage(i){if(__UP[i]){__UP[i]();return} if(i===30)bindPublicAspirations(); if(i===26)bindKesiswaanDashboard(); if(i===27)bindKesiswaanSiswa(); if(i===28)bindKesiswaanQR(); if(i===29)bindKesiswaanScanner(); 
   if(i===0)main.querySelectorAll('[data-dashboard-go]').forEach(b=>b.addEventListener('click',()=>show(Number(b.dataset.dashboardGo))));
   if(i===21)bindInternalDiscussion();
   if(i===24)bindAIAssistant();
-  if(i===22)bindDigitalBureau();
+  if(i===22){bindDigitalBureau();bindCrossUnitApproval();}
   if(i===25)bindInternalMeetings();
   if(i===19)bindMemberManagement();
   if(i===14)bindInfo();if(i===15)bindKD();if(i===16)bindVote();if(i===17)bindNotif();if(i===18)bindMading();
