@@ -3824,7 +3824,7 @@ function show(i){if(i===19&&member.role!=='super_admin')return;if(member.operato
   n.addEventListener("click",function(e){if(e.target.closest("a")){n.style.removeProperty("--mn-menu-top");n.style.removeProperty("--mn-menu-height")}});
   document.addEventListener("keydown",function(e){if(e.key==="Escape"){n.style.removeProperty("--mn-menu-top");n.style.removeProperty("--mn-menu-height")}});
 })();
-</script>
+<\/script>
 
 </body></html>`);w.document.close()};$('ks-qr-load').addEventListener('click',load);$('ks-qr-print').addEventListener('click',()=>printRows(rows));$('ks-qr-rows').addEventListener('click',e=>{const b=e.target.closest('[data-qr-print]');if(b)printRows([rows[Number(b.dataset.qrPrint)]])});(async()=>{try{const {data,error}=await mpkSupabase.from('siswa_master').select('kelas_saat_ini').order('kelas_saat_ini').limit(2000);if(error)throw error;const cs=[...new Set((data||[]).map(x=>x.kelas_saat_ini).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'id',{numeric:true}));$('ks-qr-class').innerHTML='<option value="">Semua kelas</option>'+cs.map(x=>`<option value="${safe(x)}">${safe(x)}</option>`).join('');await load()}catch(e){$('ks-qr-feedback').textContent='Gagal memuat kelas: '+e.message}})()}
  menu.push('Scanner QR');
@@ -3984,7 +3984,7 @@ function show(i){if(i===19&&member.role!=='super_admin')return;if(member.operato
   n.addEventListener("click",function(e){if(e.target.closest("a")){n.style.removeProperty("--mn-menu-top");n.style.removeProperty("--mn-menu-height")}});
   document.addEventListener("keydown",function(e){if(e.key==="Escape"){n.style.removeProperty("--mn-menu-top");n.style.removeProperty("--mn-menu-height")}});
 })();
-</script>
+<\/script>
 
 </body></html>`);
     w.document.close();
