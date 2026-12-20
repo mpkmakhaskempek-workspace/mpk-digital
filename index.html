@@ -1925,6 +1925,15 @@ body:has([data-page="mading"]:not([hidden])) > footer{display:none!important}
 [data-page="program"] .pkf,
 [data-page="program"] .lead { color: #DCE9DF !important; }
 </style>
+
+<style id="portal-category-workspaces">
+.category-welcome{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1.4rem 1.6rem;background:linear-gradient(120deg,rgba(15,122,87,.22),rgba(227,179,65,.08))}
+.category-welcome h3{font-size:1.45rem;margin:.25rem 0}
+.category-welcome p{margin:.25rem 0 .7rem;color:var(--mute)}
+.category-welcome .member-avatar{width:68px;height:68px;flex:0 0 68px}
+@media(max-width:600px){.category-welcome{align-items:flex-start}.category-welcome .member-avatar{width:52px;height:52px;flex-basis:52px}}
+</style>
+
 </head>
 <body>
 <canvas aria-hidden="true" id="bg"></canvas><canvas aria-hidden="true" id="fm-bg"></canvas><div aria-label="Pembuka Edisi FOMNAS" aria-live="polite" id="fn-intro" role="dialog">
@@ -3469,8 +3478,24 @@ if(resetForm){
  const empty=(msg)=>`<div class="portal-empty">${msg}</div>`;
  const row=(a,b,c='')=>`<div class="rowi"><span><b>${esc(a)}</b><br>${esc(b)}</span>${c?`<span class="tag">${esc(c)}</span>`:''}</div>`;
  const attendanceMonths=['Juli','Agustus','September','Oktober','November','Desember','Januari','Februari','Maret','April','Mei','Juni'];
+ // Dashboard berbeda berdasarkan kategori akun; sumber kategori tetap berasal dari Supabase.
+ function categoryDashboard(){
+  const category=member.portalCategory,unitLabel=member.unit==='putra'?'Putra':member.unit==='putri'?'Putri':'Belum ditetapkan';
+  const configs={
+   pembina:{eyebrow:'PEMBINA MPK · SUPERVISORY WORKSPACE',title:'Ruang Pembinaan',desc:'Ruang pemantauan lintas unit Putra dan Putri untuk mendampingi keberjalanan organisasi MPK.',focus:['Pemantauan lintas unit','Pendampingan dan evaluasi','Riwayat perkembangan organisasi'],note:'Cakupan pembinaan: Putra dan Putri.'},
+   waka:{eyebrow:'WAKIL KEPALA MADRASAH · EXECUTIVE WORKSPACE',title:'Ruang Monitoring Madrasah',desc:'Ringkasan pengawasan dan informasi kelembagaan terkait kegiatan MPK pada tingkat madrasah.',focus:['Monitoring lintas unit','Ringkasan pelaksanaan program','Catatan evaluasi dan tindak lanjut'],note:'Cakupan monitoring: Putra dan Putri.'},
+   dpps:{eyebrow:'DPPS · ADVISORY WORKSPACE',title:'Ruang Pertimbangan DPPS',desc:'Ruang untuk memberikan pertimbangan, arahan, dan masukan berdasarkan pengalaman organisasi.',focus:['Masukan dan pertimbangan','Catatan rekomendasi','Riwayat kontribusi'],note:'Akses organisasi mengikuti unit asal akun.'},
+   purna:{eyebrow:'PURNA MPK · ALUMNI WORKSPACE',title:'Ruang Purna',desc:'Ruang dokumentasi perjalanan, kontribusi, dan arsip organisasi bagi anggota yang telah menyelesaikan masa keanggotaannya.',focus:['Arsip perjalanan organisasi','Dokumentasi kontribusi','Informasi dan jejaring purna'],note:'Akses arsip mengikuti unit asal akun.'}
+  };
+  const c=configs[category];if(!c)return '';
+  return `<div class="portal-title"><div><div class="eyebrow">${c.eyebrow}</div><h2>${c.title}</h2><p class="lead">${c.desc}</p></div><span class="tag">${esc(category.toUpperCase())}</span></div>
+   <section class="glass category-welcome"><div><div class="eyebrow">SELAMAT DATANG</div><h3>${esc(member.name)}</h3><p>${esc(member.position||'—')} · ${esc(unitLabel)}</p><span class="tag">${esc(member.statusKeanggotaan||'Status akun')}</span></div><div class="member-avatar">${esc((member.name||'MP').split(/\\s+/).slice(0,2).map(x=>x[0]||'').join('').toUpperCase())}</div></section>
+   <div class="portal-grid">${c.focus.map((x,i)=>`<section class="glass portal-stat"><small>AREA KERJA 0${i+1}</small><strong>${['01','02','03'][i]}</strong><p>${x}</p></section>`).join('')}</div>
+   <section class="glass"><div class="eyebrow">RUANG LINGKUP</div><h3>${c.title}</h3><p>${c.note}</p><p class="portal-note">Dashboard kategori sudah dipisahkan. Data dan tindakan operasional tiap area akan dihubungkan setelah aturan akses tabel dan sumber datanya diverifikasi; tampilan ini tidak memberikan hak akses database baru.</p></section>`;
+ }
  const views=[
   ()=>{ 
+   if(['pembina','waka','dpps','purna'].includes(member.portalCategory))return categoryDashboard();
    const tasks=get('tasks',[]),openTasks=tasks.filter(x=>!x.done),doneTasks=tasks.filter(x=>x.done);
    const activities=get('activity_log',[]).slice(0,5),unread=get('notifs',[]).filter(x=>!x.read);
    const mineAttendance=get('attendance_records',[]).filter(x=>normName(x.name)===normName(member.name));
@@ -5499,8 +5524,20 @@ const navGroups=[['Ruang Pribadi',[0,1,7,20,31]],['Organisasi',[2,3,4,5,6,8,13,1
   const ksChecks=[['admin','kesiswaan_is_admin'],['komisi_b','kesiswaan_is_komisi_b'],['komisi_c','kesiswaan_is_komisi_c'],['komisi_d','kesiswaan_is_komisi_d'],['operator','kesiswaan_is_operator'],['pembina','kesiswaan_is_pembina'],['waka','kesiswaan_is_waka'],['pimpinan','kesiswaan_is_pimpinan_mpk']];
   const ksResults=await Promise.all(ksChecks.map(async([key,fn])=>{try{const {data,error}=await mpkSupabase.rpc(fn);if(error)throw error;return [key,data===true]}catch(err){console.warn('Pemeriksaan akses Kesiswaan '+fn+':',err.message);return [key,false]}}));
   member.kesiswaanAccess=Object.fromEntries(ksResults);
+  // Kategori akun dipisahkan dari jabatan/role struktural agar histori tetap utuh.
+  const hasCurrentActiveMembership=member.memberships.some(x=>x.aktif===true&&x.periode_kepengurusan?.status==='aktif');
+  if(member.role==='osis_ketua')member.portalCategory='osis';
+  else if(khasaraIctAccount)member.portalCategory='khasara_ict';
+  else if(String(member.role||'').toLowerCase()==='super_admin')member.portalCategory='super_admin';
+  else if(officialPembina)member.portalCategory='pembina';
+  else if(member.kesiswaanAccess?.waka===true)member.portalCategory='waka';
+  else if(String(member.statusKeanggotaan).toLowerCase()==='dpps')member.portalCategory='dpps';
+  else if(String(member.statusKeanggotaan).toLowerCase()==='purna')member.portalCategory='purna';
+  else if(hasCurrentActiveMembership||!!member.role)member.portalCategory='anggota_aktif';
+  else member.portalCategory='belum_terpetakan';
+  member.portalCategoryLabel=({anggota_aktif:'Anggota Aktif',pembina:'Pembina',waka:'Waka Madrasah',dpps:'DPPS',purna:'Purna',super_admin:'Super Admin',osis:'OSIS',khasara_ict:'KHASARA ICT'}[member.portalCategory]||'Akun belum terpetakan');
   const topName=document.getElementById('pl-topbar-name'),topRole=document.getElementById('pl-topbar-role'),topAvatar=document.getElementById('pl-topbar-avatar');
-  if(topName)topName.textContent=member.name;if(topRole)topRole.textContent=(member.position||member.role)+' · '+(member.commission||'Komisi —');if(topAvatar)topAvatar.textContent=(member.name||'MP').split(/\s+/).slice(0,2).map(x=>x[0]||'').join('').toUpperCase();
+  if(topName)topName.textContent=member.name;if(topRole)topRole.textContent=(member.portalCategoryLabel||member.position||member.role)+' · '+(member.unit==='putra'?'Putra':member.unit==='putri'?'Putri':(member.commission||'Lintas unit'));if(topAvatar)topAvatar.textContent=(member.name||'MP').split(/\s+/).slice(0,2).map(x=>x[0]||'').join('').toUpperCase();
   const {data:canManageMading,error:madingAccessError}=await mpkSupabase.rpc('can_manage_mading');
   const madingNav=nav.querySelector('[data-nav-index="18"]');if(madingNav)madingNav.hidden=!!madingAccessError||canManageMading!==true;
   const isKhasaraEditor=String(member.role||'').toLowerCase()==='sekretaris';
