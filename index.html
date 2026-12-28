@@ -4310,7 +4310,7 @@ async function bindKhasaraIct(){
  main.querySelector('#khi-refresh').onclick=load;await load();
 }
 
-function show(i){if(member.portalCategory==='dpps'&&![0,39,40,41,42].includes(i))return;if(member.portalCategory==='purna'&&![0,43,44,45,46].includes(i))return;if(i===19&&member.role!=='super_admin')return;if(i===33&&String(member.role||'').toLowerCase()!=='sekretaris')return;if(i===35&&String(member.role||'').toLowerCase()!=='super_admin')return;if(i===36&&!['khasara_ict','sekretaris','super_admin'].includes(String(member.role||'').toLowerCase()))return;if(i===37&&member.role!=='super_admin')return;if(i===38&&member.role!=='osis_ketua')return;if(member.operatorKesiswaanOnly&&![26,29].includes(i))return;clearInterval(carT);nav.querySelectorAll('button[data-nav-index]').forEach(b=>b.classList.toggle('on',Number(b.dataset.navIndex)===i));main.innerHTML=views[i]();main.querySelectorAll('[data-category-nav]').forEach(b=>b.addEventListener('click',()=>show(Number(b.dataset.categoryNav))));const title=document.getElementById('pl-current-title'),crumb=document.getElementById('pl-current-crumb');if(title)title.textContent=menu[i]||'Workspace';if(crumb)crumb.textContent=member.operatorKesiswaanOnly?('Operator OSIS / '+(menu[i]||'Workspace')):(i<=3||i===31?'Ruang Pribadi':(i>=4&&i<=8)||i===13||i===15||i===16?'Organisasi':i===9||i===10||i===14||i===17||i===33||i===34||i===36?'Redaksi & Publikasi':(i===35||i===37?'Pengelolaan Sistem':(i===38?'OSIS':(i===18||i>=20&&i!==32?'Kolaborasi & Informasi':'Pengelolaan Sistem'))))+' / '+(menu[i]||'Workspace');bindPage(i);badge()}
+function show(i){if(i===47&&!(member.role==='ketua'||member.isPembina===true))return;if(member.portalCategory==='dpps'&&![0,39,40,41,42].includes(i))return;if(member.portalCategory==='purna'&&![0,43,44,45,46].includes(i))return;if(i===19&&member.role!=='super_admin')return;if(i===33&&String(member.role||'').toLowerCase()!=='sekretaris')return;if(i===35&&String(member.role||'').toLowerCase()!=='super_admin')return;if(i===36&&!['khasara_ict','sekretaris','super_admin'].includes(String(member.role||'').toLowerCase()))return;if(i===37&&member.role!=='super_admin')return;if(i===38&&member.role!=='osis_ketua')return;if(member.operatorKesiswaanOnly&&![26,29].includes(i))return;clearInterval(carT);nav.querySelectorAll('button[data-nav-index]').forEach(b=>b.classList.toggle('on',Number(b.dataset.navIndex)===i));main.innerHTML=views[i]();main.querySelectorAll('[data-category-nav]').forEach(b=>b.addEventListener('click',()=>show(Number(b.dataset.categoryNav))));const title=document.getElementById('pl-current-title'),crumb=document.getElementById('pl-current-crumb');if(title)title.textContent=menu[i]||'Workspace';if(crumb)crumb.textContent=member.operatorKesiswaanOnly?('Operator OSIS / '+(menu[i]||'Workspace')):(i<=3||i===31?'Ruang Pribadi':(i>=4&&i<=8)||i===13||i===15||i===16?'Organisasi':i===9||i===10||i===14||i===17||i===33||i===34||i===36?'Redaksi & Publikasi':(i===35||i===37?'Pengelolaan Sistem':(i===38?'OSIS':(i===18||i>=20&&i!==32?'Kolaborasi & Informasi':'Pengelolaan Sistem'))))+' / '+(menu[i]||'Workspace');bindPage(i);badge()}
  function bindDigitalBureau(){
   const unit=String(member.unit||'').toLowerCase();
   const KEY='mpk_bureau_workflow_v3_'+(unit||'belum_diatur');
@@ -4465,7 +4465,58 @@ function show(i){if(member.portalCategory==='dpps'&&![0,39,40,41,42].includes(i)
   load();
  }
 
- function bindPage(i){if(__UP[i]){__UP[i]();return} if(i===30)bindPublicAspirations(); if(i===31)bindPersonalWorkspace(); if(i===26)bindKesiswaanDashboard(); if(i===27)bindKesiswaanSiswa(); if(i===28)bindKesiswaanQR(); if(i===29)bindKesiswaanScanner(); 
+ 
+ async function loadDppsAdviceList(targetId,mode){
+  const box=document.getElementById(targetId);if(!box)return;
+  box.innerHTML=empty('Memuat nasihat…');
+  try{
+   let query=mpkSupabase.from('dpps_nasihat').select('id,pengirim_id,unit,judul,isi_nasihat,status,created_at,updated_at').order('created_at',{ascending:false});
+   if(mode==='sender')query=query.eq('pengirim_id',member.id);
+   if(mode==='unit')query=query.eq('unit',member.unit);
+   const {data,error}=await query;if(error)throw error;
+   const rows=data||[];
+   if(!rows.length){box.innerHTML=empty(mode==='sender'?'Belum ada nasihat yang kamu kirim.':'Belum ada nasihat DPPS yang masuk.');return;}
+   const statusLabel={terkirim:'Terkirim',dibaca:'Dibaca',ditindaklanjuti:'Ditindaklanjuti'};
+   const canUpdate=mode==='unit'&&member.role==='ketua';
+   box.innerHTML=rows.map(r=>`<article class="rowi" style="display:block;padding:1rem 0"><div style="display:flex;justify-content:space-between;gap:.7rem;flex-wrap:wrap"><b>${esc(r.judul)}</b><span class="tag">${statusLabel[r.status]||esc(r.status)}</span></div><p style="margin:.35rem 0;color:var(--mute)">${r.unit==='putra'?'Putra':'Putri'} · ${r.created_at?new Date(r.created_at).toLocaleString('id-ID'):'Waktu tidak tersedia'}</p><p style="white-space:pre-wrap;margin:.5rem 0">${esc(r.isi_nasihat)}</p>${canUpdate?`<div class="portal-actions"><label>Status tindak lanjut <select data-dpps-status="${esc(r.id)}">${[['terkirim','Terkirim'],['dibaca','Dibaca'],['ditindaklanjuti','Ditindaklanjuti']].map(([v,l])=>`<option value="${v}"${r.status===v?' selected':''}>${l}</option>`).join('')}</select></label><button class="btn" type="button" data-dpps-save="${esc(r.id)}">Simpan status</button></div>`:''}</article>`).join('');
+  }catch(err){console.error('Load dpps_nasihat:',err);box.innerHTML=empty('Gagal memuat nasihat: '+esc(err.message||'Kesalahan tidak diketahui'))}
+ }
+ function bindDppsAdvice(){
+  const form=main.querySelector('#dpps-advice-form'),feedback=main.querySelector('#dpps-advice-feedback');if(!form)return;
+  if(!mpkSupabase||member.portalCategory!=='dpps'){feedback.textContent='Akun DPPS atau koneksi Supabase tidak tersedia.';return;}
+  loadDppsAdviceList('dpps-advice-list','sender');
+  form.addEventListener('submit',async e=>{
+   e.preventDefault();const fd=new FormData(form),judul=String(fd.get('judul')||'').trim(),isi=String(fd.get('isi_nasihat')||'').trim(),button=form.querySelector('button[type=submit]');
+   if(!judul||!isi){feedback.textContent='Judul dan isi nasihat wajib diisi.';return;}
+   if(!['putra','putri'].includes(member.unit)){feedback.textContent='Unit akun belum valid. Pengiriman dibatalkan.';return;}
+   button.disabled=true;button.textContent='Mengirim…';feedback.textContent='Mengirim nasihat ke Ketua MPK unit '+(member.unit==='putra'?'Putra':'Putri')+'…';
+   try{
+    const {error}=await mpkSupabase.from('dpps_nasihat').insert({pengirim_id:member.id,unit:member.unit,judul,isi_nasihat:isi,status:'terkirim'});
+    if(error)throw error;
+    form.reset();feedback.textContent='Nasihat berhasil dikirim. Ketua MPK unit kamu dapat membacanya melalui Kotak Masuk Nasihat DPPS.';
+    await loadDppsAdviceList('dpps-advice-list','sender');
+   }catch(err){console.error('Kirim nasihat DPPS:',err);feedback.textContent='Gagal mengirim nasihat: '+(err.message||'Periksa koneksi dan kebijakan akses.')}
+   finally{button.disabled=false;button.textContent='Kirim nasihat'}
+  });
+ }
+ function bindDppsInbox(){
+  if(!mpkSupabase){const box=main.querySelector('#dpps-inbox-list');if(box)box.innerHTML=empty('Koneksi Supabase tidak tersedia.');return}
+  const mode=member.isPembina===true?'all':'unit';
+  loadDppsAdviceList('dpps-inbox-list',mode);
+  const box=main.querySelector('#dpps-inbox-list'),feedback=main.querySelector('#dpps-inbox-feedback');
+  if(!box)return;
+  box.addEventListener('click',async e=>{
+   const button=e.target.closest('[data-dpps-save]');if(!button)return;
+   if(member.role!=='ketua'){feedback.textContent='Akun ini hanya memiliki akses baca.';return}
+   const id=button.dataset.dppsSave,select=box.querySelector(`[data-dpps-status="${CSS.escape(id)}"]`);if(!select)return;
+   button.disabled=true;feedback.textContent='Menyimpan status…';
+   try{const {error}=await mpkSupabase.from('dpps_nasihat').update({status:select.value}).eq('id',id);if(error)throw error;feedback.textContent='Status nasihat berhasil diperbarui.';await loadDppsAdviceList('dpps-inbox-list','unit')}
+   catch(err){console.error('Update status nasihat DPPS:',err);feedback.textContent='Gagal memperbarui status: '+(err.message||'Periksa hak akses akun.')}
+   finally{button.disabled=false}
+  });
+ }
+
+ function bindPage(i){if(__UP[i]){__UP[i]();return} if(i===39)bindDppsAdvice(); if(i===47)bindDppsInbox(); if(i===30)bindPublicAspirations(); if(i===31)bindPersonalWorkspace(); if(i===26)bindKesiswaanDashboard(); if(i===27)bindKesiswaanSiswa(); if(i===28)bindKesiswaanQR(); if(i===29)bindKesiswaanScanner(); 
   if(i===0)main.querySelectorAll('[data-dashboard-go]').forEach(b=>b.addEventListener('click',()=>show(Number(b.dataset.dashboardGo))));
   if(i===21)bindInternalDiscussion();
   if(i===24)bindAIAssistant();
@@ -5493,12 +5544,17 @@ function osisKetuaDashboardView(){
 
 // Workspace frontend DPPS dan Purna. Halaman ini belum melakukan mutasi database.
  const categoryPages={dpps:[['Ruang Pertimbangan','Ruang untuk menyusun catatan, telaah, dan rekomendasi bagi keberjalanan MPK.','Belum ada catatan pertimbangan yang ditautkan.'],['Evaluasi Organisasi','Tinjauan terhadap program, tata kelola, dan kesinambungan organisasi.','Belum ada bahan evaluasi yang ditautkan.'],['Arsip Kebijakan','Pusat dokumen keputusan, rekomendasi, dan pedoman organisasi.','Belum ada dokumen kebijakan yang ditautkan.'],['Riwayat Kontribusi','Catatan kontribusi dan keterlibatan dalam perjalanan organisasi.','Belum ada riwayat kontribusi yang ditautkan.']],purna:[['Perjalanan Organisasi','Linimasa perjalanan MPK MA KHAS Kempek dan periode kepengurusan.','Linimasa periode akan ditampilkan setelah arsip periode diverifikasi.'],['Dokumentasi','Dokumentasi kegiatan, forum, dan momen penting organisasi.','Belum ada dokumentasi yang ditautkan.'],['Arsip Organisasi','Kumpulan dokumen, produk, dan catatan organisasi.','Belum ada arsip organisasi yang ditautkan.'],['Jejaring Purna','Ruang informasi dan silaturahmi antaranggota purna MPK.','Ruang jejaring belum diaktifkan.']]};
- function categoryPageView(category,index){const item=categoryPages[category]?.[index];if(!item)return empty('Halaman tidak ditemukan.');const label=category==='dpps'?'DPPS':'PURNA MPK';return `<div class="portal-title"><div><div class="eyebrow">${label} · RUANG KERJA</div><h2>${item[0]}</h2><p class="lead">${item[1]}</p></div><span class="tag">${esc(member.unit==='putra'?'PUTRA':member.unit==='putri'?'PUTRI':'UNIT')}</span></div><section class="glass category-page-intro"><div class="eyebrow">${label}</div><h3>${item[0]}</h3><p>${item[1]}</p></section><section class="glass"><div class="eyebrow">KONTEN RUANG</div><div class="portal-empty">${item[2]}</div><p class="portal-note">Konten akan diaktifkan setelah sumber data dan kebijakan akses diverifikasi. Halaman ini belum menampilkan data contoh sebagai data nyata.</p></section><div class="portal-actions"><button class="btn" type="button" data-category-nav="0">← Kembali ke dashboard</button></div>`}
+ function dppsAdvicePage(){return `<div class="portal-title"><div><div class="eyebrow">DPPS · RUANG PERTIMBANGAN</div><h2>Kirim Nasihat kepada Ketua MPK</h2><p class="lead">Sampaikan pertimbangan berdasarkan pengalaman organisasi. Nasihat hanya diteruskan kepada Ketua MPK pada unit yang sama.</p></div><span class="tag">${esc(member.unit==='putra'?'PUTRA':'PUTRI')}</span></div><section class="glass"><div class="eyebrow">FORMULIR NASIHAT</div><h3>Tulis pertimbangan</h3><form id="dpps-advice-form" class="portal-form"><label>Judul nasihat<input name="judul" maxlength="160" required placeholder="Ringkasan pokok nasihat"></label><label>Isi nasihat<textarea name="isi_nasihat" rows="6" maxlength="10000" required placeholder="Tuliskan pertimbangan, alasan, dan saran secara jelas…"></textarea></label><div class="portal-note">Pengirim dan unit diambil otomatis dari akun DPPS yang sedang login.</div><button class="btn" type="submit">Kirim nasihat</button><p id="dpps-advice-feedback" class="portal-note" role="status" aria-live="polite"></p></form></section><section class="glass"><div class="eyebrow">RIWAYAT PENGIRIMAN</div><h3>Nasihat yang pernah dikirim</h3><div id="dpps-advice-list">${empty('Memuat riwayat nasihat…')}</div></section><div class="portal-actions"><button class="btn" type="button" data-category-nav="0">← Kembali ke dashboard</button></div>`}
+ function dppsInboxPage(){const isPembina=member.isPembina===true;return `<div class="portal-title"><div><div class="eyebrow">${isPembina?'PEMBINA · PEMANTAUAN LINTAS UNIT':'KETUA MPK · RUANG PERTIMBANGAN'}</div><h2>Nasihat dari DPPS</h2><p class="lead">${isPembina?'Baca nasihat DPPS dari unit Putra dan Putri. Pembina memiliki akses baca lintas unit.':'Baca dan tindak lanjuti nasihat DPPS dari unit '+(member.unit==='putra'?'Putra':'Putri')+'.'}</p></div><span class="tag">${isPembina?'LINTAS UNIT':esc(member.unit==='putra'?'PUTRA':'PUTRI')}</span></div><section class="glass"><div class="eyebrow">KOTAK MASUK</div><h3>Daftar nasihat DPPS</h3><div id="dpps-inbox-list">${empty('Memuat nasihat…')}</div><p id="dpps-inbox-feedback" class="portal-note" role="status" aria-live="polite"></p></section>`}
+ function categoryPageView(category,index){if(category==='dpps'&&index===0)return dppsAdvicePage();const item=categoryPages[category]?.[index];if(!item)return empty('Halaman tidak ditemukan.');const label=category==='dpps'?'DPPS':'PURNA MPK';return `<div class="portal-title"><div><div class="eyebrow">${label} · RUANG KERJA</div><h2>${item[0]}</h2><p class="lead">${item[1]}</p></div><span class="tag">${esc(member.unit==='putra'?'PUTRA':member.unit==='putri'?'PUTRI':'UNIT')}</span></div><section class="glass category-page-intro"><div class="eyebrow">${label}</div><h3>${item[0]}</h3><p>${item[1]}</p></section><section class="glass"><div class="eyebrow">KONTEN RUANG</div><div class="portal-empty">${item[2]}</div><p class="portal-note">Konten akan diaktifkan setelah sumber data dan kebijakan akses diverifikasi. Halaman ini belum menampilkan data contoh sebagai data nyata.</p></section><div class="portal-actions"><button class="btn" type="button" data-category-nav="0">← Kembali ke dashboard</button></div>`}
  menu.push('Ruang Pertimbangan','Evaluasi Organisasi','Arsip Kebijakan','Riwayat Kontribusi','Perjalanan Organisasi','Dokumentasi Purna','Arsip Organisasi Purna','Jejaring Purna');
  views.push(()=>categoryPageView('dpps',0),()=>categoryPageView('dpps',1),()=>categoryPageView('dpps',2),()=>categoryPageView('dpps',3),()=>categoryPageView('purna',0),()=>categoryPageView('purna',1),()=>categoryPageView('purna',2),()=>categoryPageView('purna',3));
+ menu.push('Kotak Masuk Nasihat DPPS');
+ views.push(()=>dppsInboxPage());
  const navGroups=[['Ruang Pribadi',[0,1,7,20,31]],['Organisasi',[2,3,4,5,6,8,13,15,16]],['Kolaborasi & Informasi',[10,17,14,9,21,22,23,24,18,25,30]],['Pengelolaan Sistem',[11,12,19,35,37]],['Kesiswaan',[26,27,28,29]],['Pemantauan',[32]],['Redaksi & Publikasi',[33,34,36]],['OSIS',[38]]];
  navGroups.forEach(([label,indices])=>{const heading=document.createElement('div');heading.className='nav-group-label';heading.dataset.navGroup=label;heading.textContent=label;nav.appendChild(heading);indices.forEach(i=>{const b=document.createElement('button');b.type='button';b.dataset.navIndex=String(i);b.textContent=menu[i];b.addEventListener('click',()=>show(i));nav.appendChild(b)})});
  const categoryNavGroups=[['DPPS',[39,40,41,42]],['Purna MPK',[43,44,45,46]]];categoryNavGroups.forEach(([label,indices])=>{const heading=document.createElement('div');heading.className='nav-group-label';heading.dataset.navGroup=label;heading.textContent=label;heading.hidden=true;nav.appendChild(heading);const home=document.createElement('button');home.type='button';home.dataset.categoryNav='0';home.textContent='Dashboard';home.hidden=true;home.addEventListener('click',()=>show(0));nav.appendChild(home);indices.forEach(i=>{const b=document.createElement('button');b.type='button';b.dataset.navIndex=String(i);b.textContent=menu[i];b.hidden=true;b.addEventListener('click',()=>show(i));nav.appendChild(b)})});
+ const dppsInboxHeading=document.createElement('div');dppsInboxHeading.className='nav-group-label';dppsInboxHeading.dataset.navGroup='Nasihat DPPS';dppsInboxHeading.textContent='Nasihat DPPS';dppsInboxHeading.hidden=true;nav.appendChild(dppsInboxHeading);const dppsInboxNav=document.createElement('button');dppsInboxNav.type='button';dppsInboxNav.dataset.navIndex='47';dppsInboxNav.textContent='Kotak Masuk Nasihat DPPS';dppsInboxNav.hidden=true;dppsInboxNav.addEventListener('click',()=>show(47));nav.appendChild(dppsInboxNav);
  const loginForm=document.getElementById('pl-login-form');
  const loginStatus=document.getElementById('pl-login-status');
  const loginButton=document.getElementById('pl-login-submit');
@@ -5543,6 +5599,7 @@ function osisKetuaDashboardView(){
   else member.portalCategory='belum_terpetakan';
   member.portalCategoryLabel=({anggota_aktif:'Anggota Aktif',pembina:'Pembina',waka:'Waka Madrasah',dpps:'DPPS',purna:'Purna',super_admin:'Super Admin',osis:'OSIS',khasara_ict:'KHASARA ICT'}[member.portalCategory]||'Akun belum terpetakan');
   if(['dpps','purna'].includes(member.portalCategory)){const groupName=member.portalCategory==='dpps'?'DPPS':'Purna MPK';nav.querySelectorAll('[data-nav-index]').forEach(b=>{b.hidden=true});nav.querySelectorAll('[data-nav-group]').forEach(h=>{h.hidden=h.dataset.navGroup!==groupName});nav.querySelectorAll('[data-category-nav]').forEach(b=>{b.hidden=true});const allowed=member.portalCategory==='dpps'?[39,40,41,42]:[43,44,45,46];allowed.forEach(i=>{const b=nav.querySelector('[data-nav-index="'+i+'"]');if(b)b.hidden=false});const home=nav.querySelector('[data-nav-group="'+groupName+'"] + button[data-category-nav]');if(home)home.hidden=false;const h=nav.querySelector('[data-nav-group="'+groupName+'"]');if(h)h.hidden=false;document.body.classList.toggle('is-dpps-portal',member.portalCategory==='dpps');document.body.classList.toggle('is-purna-portal',member.portalCategory==='purna');}
+  const inboxAllowed=member.role==='ketua'||member.isPembina===true;const inboxHeading=nav.querySelector('[data-nav-group="Nasihat DPPS"]');const inboxButton=nav.querySelector('[data-nav-index="47"]');if(inboxHeading)inboxHeading.hidden=!inboxAllowed;if(inboxButton)inboxButton.hidden=!inboxAllowed;
   const topName=document.getElementById('pl-topbar-name'),topRole=document.getElementById('pl-topbar-role'),topAvatar=document.getElementById('pl-topbar-avatar');
   if(topName)topName.textContent=member.name;if(topRole)topRole.textContent=(member.portalCategoryLabel||member.position||member.role)+' · '+(member.unit==='putra'?'Putra':member.unit==='putri'?'Putri':(member.commission||'Lintas unit'));if(topAvatar)topAvatar.textContent=(member.name||'MP').split(/\s+/).slice(0,2).map(x=>x[0]||'').join('').toUpperCase();
   const {data:canManageMading,error:madingAccessError}=await mpkSupabase.rpc('can_manage_mading');
