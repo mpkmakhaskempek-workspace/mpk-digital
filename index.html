@@ -3929,18 +3929,88 @@ add(main.querySelector('#tk-self'),0);if(give)add(give,1);
 bindTabs('tk-tabs',t=>{tab=t;draw()});draw()};
 
 /* ---------- shared: dokumen & arsip ---------- */
-const CATS=['Surat Masuk','Surat Keluar','Notulen Rapat','Proposal','Laporan / LPJ','SOP & Pedoman','Lainnya'];
-const docUI=(el,o)=>{const cats=o.cats||CATS;let cat='Semua',qs='',rows=[];
-el.innerHTML=(o.canAdd?`<form class="portal-form glass" data-f><label>Judul<input name="judul" required maxlength="150"></label><label>Kategori<select name="kategori">${J(cats.map(c=>`<option>${esc(c)}</option>`))}</select></label>${o.komisi?'':`<label>Untuk komisi<select name="komisi"><option value="">Umum (semua)</option>${J(['A','B','C','D'].map(x=>`<option>Komisi ${x}</option>`))}</select></label>`}<label>Tautan dokumen (https)<input name="tautan" type="url" pattern="https://.*" required placeholder="https://drive.google.com/…"></label><label>Ringkasan<input name="ringkasan" maxlength="300"></label><button class="btn p">+ Arsipkan</button></form><p class="portal-note" data-m></p>`:'')+`<div class="up-tabs" data-c>${J(['Semua'].concat(cats).map((c,i)=>`<button type="button" class="${i?'':'on'}">${esc(c)}</button>`))}</div><input class="up-search" data-s placeholder="Cari dokumen…"><div class="gap" data-l></div>`;
-const L=el.querySelector('[data-l]'),M=el.querySelector('[data-m]');
-const paint=()=>{const r=rows.filter(x=>(cat==='Semua'||x.kategori===cat)&&(x.judul+' '+(x.ringkasan||'')).toLowerCase().includes(qs));
-L.innerHTML=r.length?J(r.map(x=>`<div class="rowi"><span><b>${esc(x.judul)}</b><br>${esc(x.ringkasan||'')} <small>${fmt(x.tanggal)}${x.komisi?' · '+esc(x.komisi):''}</small></span><span><span class="tag">${esc(x.kategori)}</span> ${/^https:\/\//.test(x.tautan)?`<a class="btn" href="${esc(x.tautan)}" target="_blank" rel="noopener noreferrer">Buka</a>`:''}${o.canDel?` <button class="btn" data-del="${x.id}">Hapus</button>`:''}</span></div>`)):empty('Belum ada dokumen.')};
-const load=async()=>{L.textContent='Memuat…';try{let q=sb().from('dokumen_arsip').select('*').order('tanggal',{ascending:false}).limit(300);if(o.komisi)q=q.eq('komisi',o.komisi);rows=await Q(q);paint()}catch(e){L.innerHTML=empty('Gagal memuat. Pastikan tabel dokumen_arsip sudah dibuat.')}};
-el.querySelectorAll('[data-c] button').forEach(b=>b.onclick=()=>{el.querySelectorAll('[data-c] button').forEach(x=>x.classList.toggle('on',x===b));cat=b.textContent;paint()});
-el.querySelector('[data-s]').oninput=e=>{qs=e.target.value.toLowerCase();paint()};
-L.onclick=async e=>{const id=e.target.dataset.del;if(!id||!confirm('Hapus dokumen ini dari arsip?'))return;try{await Q(sb().from('dokumen_arsip').delete().eq('id',id));load()}catch(er){note(M,er.message,1)}};
-const f=el.querySelector('[data-f]');if(f)f.onsubmit=async e=>{e.preventDefault();const d=new FormData(f);try{await Q(sb().from('dokumen_arsip').insert({judul:d.get('judul').trim(),kategori:d.get('kategori'),komisi:o.komisi||d.get('komisi')||null,tautan:d.get('tautan').trim(),ringkasan:d.get('ringkasan')||null}));f.reset();note(M,'Dokumen diarsipkan.');load()}catch(er){note(M,'Gagal: '+er.message,1)}};
-load()};
+const CATS=['AD/ART','GBHO','SOP Organisasi','Hasil Sidang dan Musyawarah','Surat Keputusan','Kebijakan Organisasi','Lainnya'];
+const DOC_BUCKET='dokumen-mpk';
+const DOC_MAX_SIZE=20*1024*1024;
+const DOC_ACCEPT='.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp';
+const docUI=(el,o)=>{
+ const cats=o.cats||CATS;let cat='Semua',qs='',rows=[],activePeriod=null;
+ const allowedMime=['application/pdf','application/msword','application/vnd.openxmlformats-officedocument.wordprocessingml.document','application/vnd.ms-excel','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','application/vnd.ms-powerpoint','application/vnd.openxmlformats-officedocument.presentationml.presentation','application/vnd.oasis.opendocument.text','application/vnd.oasis.opendocument.spreadsheet','application/vnd.oasis.opendocument.presentation'];
+ el.innerHTML=(o.canAdd?`<form class="portal-form glass" data-f>
+ <label>Judul dokumen<input name="judul" required maxlength="150" placeholder="Contoh: AD/ART MPK 2026/2027"></label>
+ <label>Kategori<select name="kategori" required>${J(cats.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`))}</select></label>
+ <label>Unit dokumen<select name="unit" required><option value="putra">MPK Putra</option><option value="putri">MPK Putri</option></select></label>
+ <label>Visibilitas<select name="visibilitas" required><option value="pengurus">Pengurus</option><option value="anggota">Seluruh anggota</option></select></label>
+ <label>File dokumen<input name="file" type="file" accept="${DOC_ACCEPT}" required><small class="portal-note">Format PDF, Word, Excel, atau PowerPoint. Maksimal 20 MB.</small></label>
+ <label>Deskripsi / ringkasan<textarea name="deskripsi" maxlength="1000" rows="3" placeholder="Keterangan singkat isi dokumen (opsional)"></textarea></label>
+ <button class="btn p" type="submit">+ Unggah ke Arsip</button>
+ </form><p class="portal-note" data-m></p>`:'')+`<div class="up-tabs" data-c>${J(['Semua'].concat(cats).map((c,i)=>`<button type="button" class="${i?'':'on'}">${esc(c)}</button>`))}</div><input class="up-search" data-s placeholder="Cari dokumen…"><div class="gap" data-l></div>`;
+ const L=el.querySelector('[data-l]'),M=el.querySelector('[data-m]');
+ const paint=()=>{
+  const filtered=rows.filter(x=>(cat==='Semua'||x.kategori===cat)&&(String(x.nama_dokumen||'')+' '+String(x.deskripsi||'')).toLowerCase().includes(qs));
+  L.innerHTML=filtered.length?J(filtered.map(x=>`<div class="rowi"><span><b>${esc(x.nama_dokumen||'Tanpa judul')}</b><br>${esc(x.deskripsi||'')} <small>${fmtDate(x.created_at)} · ${esc(x.unit==='putra'?'MPK Putra':'MPK Putri')} · ${esc(x.visibilitas==='pengurus'?'Pengurus':'Seluruh anggota')}</small></span><span><span class="tag">${esc(x.kategori||'Lainnya')}</span> <a class="btn" href="#" data-open="${esc(x.id)}">Buka</a>${o.canDel?` <button type="button" class="btn" data-del="${esc(x.id)}">Hapus</button>`:''}</span></div>`)):empty('Belum ada dokumen pada arsip ini.');
+ };
+ const load=async()=>{
+  L.textContent='Memuat arsip…';
+  try{
+   rows=await Q(sb().from('dokumen').select('id,nama_dokumen,deskripsi,storage_path,visibilitas,kategori,unit,periode_id,created_at').order('created_at',{ascending:false}).limit(300));
+   paint();
+  }catch(e){console.error('Muat Dokumen & Arsip:',e);L.innerHTML=empty('Gagal memuat arsip. Periksa tabel dan kebijakan akses Supabase.');}
+ };
+ el.querySelectorAll('[data-c] button').forEach(b=>b.onclick=()=>{el.querySelectorAll('[data-c] button').forEach(x=>x.classList.toggle('on',x===b));cat=b.textContent;paint()});
+ el.querySelector('[data-s]').oninput=e=>{qs=e.target.value.toLowerCase();paint()};
+ L.onclick=async e=>{
+  const open=e.target.closest('[data-open]');
+  if(open){e.preventDefault();const item=rows.find(x=>String(x.id)===open.dataset.open);if(!item)return;open.textContent='Menyiapkan…';try{const {data,error}=await sb().storage.from(DOC_BUCKET).createSignedUrl(item.storage_path,300);if(error)throw error;if(!data?.signedUrl)throw new Error('Tautan file tidak tersedia.');window.open(data.signedUrl,'_blank','noopener,noreferrer');open.textContent='Buka'}catch(err){note(M,'Gagal membuka dokumen: '+err.message,1);open.textContent='Buka'}return;}
+  const del=e.target.closest('[data-del]');if(!del||!confirm('Hapus dokumen ini dari arsip?'))return;
+  const item=rows.find(x=>String(x.id)===del.dataset.del);if(!item)return;
+  del.disabled=true;
+  try{
+   const {error:storageError}=await sb().storage.from(DOC_BUCKET).remove([item.storage_path]);
+   if(storageError)throw storageError;
+   await Q(sb().from('dokumen').delete().eq('id',item.id));
+   note(M,'Dokumen berhasil dihapus.');await load();
+  }catch(err){del.disabled=false;note(M,'Gagal menghapus dokumen: '+err.message,1);}
+ };
+ const f=el.querySelector('[data-f]');
+ if(f)f.onsubmit=async e=>{
+  e.preventDefault();const d=new FormData(f),file=d.get('file');
+  if(!file||!file.name){note(M,'Pilih file dokumen terlebih dahulu.',1);return;}
+  if(file.size>DOC_MAX_SIZE){note(M,'Ukuran file melebihi batas 20 MB.',1);return;}
+  const ext=(file.name.split('.').pop()||'').toLowerCase();
+  const allowedExt=['pdf','doc','docx','xls','xlsx','ppt','pptx','odt','ods','odp'];
+  if(!allowedExt.includes(ext)){note(M,'Format file belum didukung. Gunakan PDF, Word, Excel, atau PowerPoint.',1);return;}
+  const submit=f.querySelector('button[type="submit"]');submit.disabled=true;submit.textContent='Mengunggah…';
+  let storagePath='';
+  try{
+   if(!activePeriod){const periods=await Q(sb().from('periode_kepengurusan').select('id,nama_periode').eq('status','aktif').limit(2));if(!periods.length)throw new Error('Periode kepengurusan aktif tidak ditemukan.');if(periods.length>1)throw new Error('Terdapat lebih dari satu periode aktif. Hubungi Super Admin.');activePeriod=periods[0];}
+   const cleanName=file.name.normalize('NFKD').replace(/[^a-zA-Z0-9._-]+/g,'_').replace(/^_+|_+$/g,'').slice(-100)||('dokumen.'+ext);
+   storagePath=`${d.get('unit')}/${activePeriod.id}/${Date.now()}-${cleanName}`;
+   const contentType=file.type||allowedMime[allowedExt.indexOf(ext)]||'application/octet-stream';
+   const {error:uploadError}=await sb().storage.from(DOC_BUCKET).upload(storagePath,file,{contentType,upsert:false,cacheControl:'3600'});
+   if(uploadError)throw uploadError;
+   try{
+    await Q(sb().from('dokumen').insert({
+     nama_dokumen:String(d.get('judul')||'').trim(),
+     deskripsi:String(d.get('deskripsi')||'').trim()||null,
+     storage_path:storagePath,
+     visibilitas:d.get('visibilitas'),
+     kategori:d.get('kategori'),
+     unit:d.get('unit'),
+     periode_id:activePeriod.id,
+     uploaded_by:await uid()
+    }));
+   }catch(insertError){
+    const {error:cleanupError}=await sb().storage.from(DOC_BUCKET).remove([storagePath]);
+    if(cleanupError)console.warn('Pembersihan file gagal setelah metadata gagal disimpan:',cleanupError.message);
+    throw insertError;
+   }
+   f.reset();note(M,'Dokumen berhasil diunggah dan masuk ke arsip periode '+(activePeriod.nama_periode||'aktif')+'.');await load();
+  }catch(err){console.error('Unggah dokumen:',err);note(M,'Gagal mengarsipkan dokumen: '+(err.message||String(err)),1);}
+  finally{submit.disabled=false;submit.textContent='+ Unggah ke Arsip';}
+ };
+ load();
+};
 
 /* ---------- 5. DOKUMEN & ARSIP ---------- */
 views[ix('Dokumen & Arsip')]=()=>head('Dokumen & Arsip','Arsip organisasi per kategori. Penginputan oleh Sekretaris (dan Super Admin).')+'<div id="dk-root"></div>';
@@ -4516,7 +4586,7 @@ function show(i){if(i===47&&!(member.role==='ketua'||member.isPembina===true))re
   });
  }
 
- function bindPage(i){if(__UP[i]){__UP[i]();return} if(i===39)bindDppsAdvice(); if(i===40)bindDppsPrograms(); if(i===47)bindDppsInbox(); if(i===30)bindPublicAspirations(); if(i===31)bindPersonalWorkspace(); if(i===26)bindKesiswaanDashboard(); if(i===27)bindKesiswaanSiswa(); if(i===28)bindKesiswaanQR(); if(i===29)bindKesiswaanScanner(); 
+ function bindPage(i){if(__UP[i]){__UP[i]();return} if(i===39)bindDppsAdvice(); if(i===40)bindDppsPrograms(); if(i===41)bindDppsArchive(); if(i===47)bindDppsInbox(); if(i===30)bindPublicAspirations(); if(i===31)bindPersonalWorkspace(); if(i===26)bindKesiswaanDashboard(); if(i===27)bindKesiswaanSiswa(); if(i===28)bindKesiswaanQR(); if(i===29)bindKesiswaanScanner(); 
   if(i===0)main.querySelectorAll('[data-dashboard-go]').forEach(b=>b.addEventListener('click',()=>show(Number(b.dataset.dashboardGo))));
   if(i===21)bindInternalDiscussion();
   if(i===24)bindAIAssistant();
@@ -5548,6 +5618,7 @@ function osisKetuaDashboardView(){
  function dppsInboxPage(){const isPembina=member.isPembina===true;return `<div class="portal-title"><div><div class="eyebrow">${isPembina?'PEMBINA · PEMANTAUAN LINTAS UNIT':'KETUA MPK · RUANG PERTIMBANGAN'}</div><h2>Nasihat dari DPPS</h2><p class="lead">${isPembina?'Baca nasihat DPPS dari unit Putra dan Putri. Pembina memiliki akses baca lintas unit.':'Baca dan tindak lanjuti nasihat DPPS dari unit '+(member.unit==='putra'?'Putra':'Putri')+'.'}</p></div><span class="tag">${isPembina?'LINTAS UNIT':esc(member.unit==='putra'?'PUTRA':'PUTRI')}</span></div><section class="glass"><div class="eyebrow">KOTAK MASUK</div><h3>Daftar nasihat DPPS</h3><div id="dpps-inbox-list">${empty('Memuat nasihat…')}</div><p id="dpps-inbox-feedback" class="portal-note" role="status" aria-live="polite"></p></section>`}
 
  function dppsProgramPage(){return `<div class="portal-title"><div><div class="eyebrow">DPPS · PEMANTAUAN PROGRAM</div><h2>Pantauan Program Kerja</h2><p class="lead">Lihat program kerja pada unit dan periode yang menjadi riwayat keanggotaanmu. Halaman ini bersifat baca saja.</p></div><span class="tag">${esc(member.unit==='putra'?'PUTRA':'PUTRI')}</span></div><section class="glass"><div class="portal-actions" style="display:flex;justify-content:space-between;align-items:center;gap:.75rem;flex-wrap:wrap"><div><div class="eyebrow">PROGRAM KERJA MPK</div><h3 style="margin:.25rem 0">Daftar program</h3></div><button class="btn" id="dpps-program-refresh" type="button">↻ Muat ulang</button></div><div id="dpps-program-summary" class="portal-note">Menghubungkan ke database…</div><div id="dpps-program-list">${empty('Memuat program kerja…')}</div><p class="portal-note">Informasi progres numerik belum tersedia pada tabel program_kerja. Untuk saat ini, status program ditampilkan sebagai tahap pelaksanaan.</p></section><div class="portal-actions"><button class="btn" type="button" data-category-nav="0">← Kembali ke dashboard</button></div>`}
+ function dppsArchivePage(){return `<div class="portal-title"><div><div class="eyebrow">DPPS · KNOWLEDGE ARCHIVE</div><h2>Arsip Kebijakan</h2><p class="lead">Baca pedoman, keputusan, dan dokumen kebijakan MPK dari unit serta periode yang terhubung dengan riwayat keanggotaanmu. Halaman ini bersifat baca saja.</p></div><span class="tag">${esc(member.unit==='putra'?'PUTRA':'PUTRI')}</span></div><section class="glass"><div class="portal-actions" style="display:flex;justify-content:space-between;align-items:center;gap:.75rem;flex-wrap:wrap"><div><div class="eyebrow">ARSIP RESMI MPK</div><h3 style="margin:.25rem 0">Dokumen kebijakan</h3></div><button class="btn" id="dpps-archive-refresh" type="button">↻ Muat ulang</button></div><div class="portal-grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:.75rem;margin:1rem 0"><label>Cari dokumen<input id="dpps-archive-search" type="search" placeholder="Cari nama atau deskripsi…"></label><label>Filter kategori<select id="dpps-archive-category"><option value="">Semua kategori</option><option>AD/ART</option><option>GBHO</option><option>SOP Organisasi</option><option>Hasil Sidang dan Musyawarah</option><option>Surat Keputusan</option><option>Kebijakan Organisasi</option><option>Lainnya</option></select></label></div><div id="dpps-archive-summary" class="portal-note">Menghubungkan ke arsip…</div><div id="dpps-archive-list">${empty('Memuat arsip kebijakan…')}</div><p class="portal-note">File disimpan pada penyimpanan privat. Tautan akses bersifat sementara dan hanya dibuat untuk dokumen yang dapat dibaca oleh akun ini.</p></section><div class="portal-actions"><button class="btn" type="button" data-category-nav="0">← Kembali ke dashboard</button></div>`}
  function bindDppsPrograms(){
   const box=main.querySelector('#dpps-program-list'),summary=main.querySelector('#dpps-program-summary'),refresh=main.querySelector('#dpps-program-refresh');
   if(!box)return;
@@ -5581,7 +5652,46 @@ function osisKetuaDashboardView(){
   load();
  }
 
- function categoryPageView(category,index){if(category==='dpps'&&index===0)return dppsAdvicePage();if(category==='dpps'&&index===1)return dppsProgramPage();const item=categoryPages[category]?.[index];if(!item)return empty('Halaman tidak ditemukan.');const label=category==='dpps'?'DPPS':'PURNA MPK';return `<div class="portal-title"><div><div class="eyebrow">${label} · RUANG KERJA</div><h2>${item[0]}</h2><p class="lead">${item[1]}</p></div><span class="tag">${esc(member.unit==='putra'?'PUTRA':member.unit==='putri'?'PUTRI':'UNIT')}</span></div><section class="glass category-page-intro"><div class="eyebrow">${label}</div><h3>${item[0]}</h3><p>${item[1]}</p></section><section class="glass"><div class="eyebrow">KONTEN RUANG</div><div class="portal-empty">${item[2]}</div><p class="portal-note">Konten akan diaktifkan setelah sumber data dan kebijakan akses diverifikasi. Halaman ini belum menampilkan data contoh sebagai data nyata.</p></section><div class="portal-actions"><button class="btn" type="button" data-category-nav="0">← Kembali ke dashboard</button></div>`}
+
+ function bindDppsArchive(){
+  const box=main.querySelector('#dpps-archive-list'),summary=main.querySelector('#dpps-archive-summary'),refresh=main.querySelector('#dpps-archive-refresh'),search=main.querySelector('#dpps-archive-search'),category=main.querySelector('#dpps-archive-category');
+  if(!box)return;
+  let rows=[];
+  const periodNames=new Map((member.memberships||[]).map(m=>[m.periode_id,m.periode_kepengurusan?.nama_periode||m.periode_kepengurusan?.nama||'Periode '+String(m.periode_id||'').slice(0,8)]));
+  const fmtDate=v=>{if(!v)return 'Tanggal tidak tersedia';const d=new Date(v);return Number.isNaN(d.getTime())?esc(v):d.toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric'});};
+  function render(){
+   const q=String(search?.value||'').trim().toLocaleLowerCase('id-ID'),cat=String(category?.value||'');
+   const filtered=rows.filter(r=>(!cat||r.kategori===cat)&&(!q||[r.nama_dokumen,r.deskripsi,r.kategori,r.unit].some(v=>String(v||'').toLocaleLowerCase('id-ID').includes(q))));
+   if(summary)summary.textContent=filtered.length+' dari '+rows.length+' dokumen · Unit '+(member.unit==='putra'?'Putra':'Putri')+' · hanya-baca';
+   if(!filtered.length){box.innerHTML=empty(rows.length?'Tidak ada dokumen yang cocok dengan pencarian atau kategori.':'Belum ada arsip kebijakan yang dapat dibaca untuk unit dan periode riwayat akun ini.');return;}
+   box.innerHTML=filtered.map(r=>{
+    const period=periodNames.get(r.periode_id)||'Periode terkait';
+    const link=r.signedUrl?`<a class="btn" href="${esc(r.signedUrl)}" target="_blank" rel="noopener noreferrer">Buka dokumen ↗</a>`:'<span class="portal-note">File belum dapat dibuka. Hubungi pengelola arsip.</span>';
+    return `<article class="rowi" style="display:block;padding:1rem 0;border-bottom:1px solid var(--line,rgba(255,255,255,.1))"><div style="display:flex;justify-content:space-between;gap:.75rem;align-items:flex-start;flex-wrap:wrap"><div><b>${esc(r.nama_dokumen||'Tanpa judul')}</b><p style="margin:.35rem 0;color:var(--mute)">${esc(r.kategori||'Kategori belum ditentukan')} · ${esc(r.unit==='putra'?'Putra':'Putri')} · ${esc(period)}</p></div><span class="tag">${esc(r.visibilitas==='pengurus'?'PENGURUS':'ANGGOTA')}</span></div>${r.deskripsi?`<p style="white-space:pre-wrap;margin:.5rem 0">${esc(r.deskripsi)}</p>`:''}<div class="portal-actions" style="display:flex;justify-content:space-between;align-items:center;gap:.75rem;flex-wrap:wrap"><span class="portal-note">Diarsipkan: ${fmtDate(r.created_at)}</span>${link}</div></article>`;
+   }).join('');
+  }
+  async function load(){
+   box.innerHTML=empty('Memuat arsip kebijakan…');if(summary)summary.textContent='Mengambil metadata dan menyiapkan tautan file sementara…';
+   if(!mpkSupabase){box.innerHTML=empty('Koneksi Supabase tidak tersedia.');if(summary)summary.textContent='Koneksi database belum tersedia.';return;}
+   if(member.portalCategory!=='dpps'||!['putra','putri'].includes(member.unit)){box.innerHTML=empty('Akun DPPS atau unit belum valid.');if(summary)summary.textContent='Akses tidak dapat ditentukan.';return;}
+   try{
+    const {data,error}=await mpkSupabase.from('dokumen').select('id,nama_dokumen,deskripsi,storage_path,visibilitas,kategori,unit,periode_id,created_at').order('created_at',{ascending:false});
+    if(error)throw error;
+    rows=await Promise.all((data||[]).map(async r=>{
+     let signedUrl=null;
+     try{const result=await mpkSupabase.storage.from('dokumen-mpk').createSignedUrl(r.storage_path,300);if(!result.error)signedUrl=result.data?.signedUrl||null;else console.warn('Tautan arsip tidak tersedia:',result.error.message)}catch(signErr){console.warn('Gagal menyiapkan tautan arsip:',signErr.message)}
+     return {...r,signedUrl};
+    }));
+    render();
+   }catch(err){console.error('Muat Arsip Kebijakan DPPS:',err);rows=[];box.innerHTML=empty('Arsip kebijakan gagal dimuat. Periksa koneksi atau kebijakan akses database dan Storage.');if(summary)summary.textContent='Kesalahan: '+(err.message||'Tidak dapat mengambil data.');}
+  }
+  if(refresh)refresh.addEventListener('click',load);
+  if(search)search.addEventListener('input',render);
+  if(category)category.addEventListener('change',render);
+  load();
+ }
+
+ function categoryPageView(category,index){if(category==='dpps'&&index===0)return dppsAdvicePage();if(category==='dpps'&&index===1)return dppsProgramPage();if(category==='dpps'&&index===2)return dppsArchivePage();const item=categoryPages[category]?.[index];if(!item)return empty('Halaman tidak ditemukan.');const label=category==='dpps'?'DPPS':'PURNA MPK';return `<div class="portal-title"><div><div class="eyebrow">${label} · RUANG KERJA</div><h2>${item[0]}</h2><p class="lead">${item[1]}</p></div><span class="tag">${esc(member.unit==='putra'?'PUTRA':member.unit==='putri'?'PUTRI':'UNIT')}</span></div><section class="glass category-page-intro"><div class="eyebrow">${label}</div><h3>${item[0]}</h3><p>${item[1]}</p></section><section class="glass"><div class="eyebrow">KONTEN RUANG</div><div class="portal-empty">${item[2]}</div><p class="portal-note">Konten akan diaktifkan setelah sumber data dan kebijakan akses diverifikasi. Halaman ini belum menampilkan data contoh sebagai data nyata.</p></section><div class="portal-actions"><button class="btn" type="button" data-category-nav="0">← Kembali ke dashboard</button></div>`}
  menu.push('Ruang Pertimbangan','Evaluasi Organisasi','Arsip Kebijakan','Riwayat Kontribusi','Perjalanan Organisasi','Dokumentasi Purna','Arsip Organisasi Purna','Jejaring Purna');
  views.push(()=>categoryPageView('dpps',0),()=>categoryPageView('dpps',1),()=>categoryPageView('dpps',2),()=>categoryPageView('dpps',3),()=>categoryPageView('purna',0),()=>categoryPageView('purna',1),()=>categoryPageView('purna',2),()=>categoryPageView('purna',3));
  menu.push('Kotak Masuk Nasihat DPPS');
