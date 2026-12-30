@@ -4586,7 +4586,7 @@ function show(i){if(i===47&&!(member.role==='ketua'||member.isPembina===true))re
   });
  }
 
- function bindPage(i){if(__UP[i]){__UP[i]();return} if(i===39)bindDppsAdvice(); if(i===40)bindDppsPrograms(); if(i===41)bindDppsArchive(); if(i===47)bindDppsInbox(); if(i===30)bindPublicAspirations(); if(i===31)bindPersonalWorkspace(); if(i===26)bindKesiswaanDashboard(); if(i===27)bindKesiswaanSiswa(); if(i===28)bindKesiswaanQR(); if(i===29)bindKesiswaanScanner(); 
+ function bindPage(i){if(__UP[i]){__UP[i]();return} if(i===39)bindDppsAdvice(); if(i===40)bindDppsPrograms(); if(i===41)bindDppsArchive(); if(i===42)bindDppsContribution(); if(i===47)bindDppsInbox(); if(i===30)bindPublicAspirations(); if(i===31)bindPersonalWorkspace(); if(i===26)bindKesiswaanDashboard(); if(i===27)bindKesiswaanSiswa(); if(i===28)bindKesiswaanQR(); if(i===29)bindKesiswaanScanner(); 
   if(i===0)main.querySelectorAll('[data-dashboard-go]').forEach(b=>b.addEventListener('click',()=>show(Number(b.dataset.dashboardGo))));
   if(i===21)bindInternalDiscussion();
   if(i===24)bindAIAssistant();
@@ -5697,7 +5697,44 @@ function osisKetuaDashboardView(){
   load();
  }
 
- function categoryPageView(category,index){if(category==='dpps'&&index===0)return dppsAdvicePage();if(category==='dpps'&&index===1)return dppsProgramPage();if(category==='dpps'&&index===2)return dppsArchivePage();const item=categoryPages[category]?.[index];if(!item)return empty('Halaman tidak ditemukan.');const label=category==='dpps'?'DPPS':'PURNA MPK';return `<div class="portal-title"><div><div class="eyebrow">${label} · RUANG KERJA</div><h2>${item[0]}</h2><p class="lead">${item[1]}</p></div><span class="tag">${esc(member.unit==='putra'?'PUTRA':member.unit==='putri'?'PUTRI':'UNIT')}</span></div><section class="glass category-page-intro"><div class="eyebrow">${label}</div><h3>${item[0]}</h3><p>${item[1]}</p></section><section class="glass"><div class="eyebrow">KONTEN RUANG</div><div class="portal-empty">${item[2]}</div><p class="portal-note">Konten akan diaktifkan setelah sumber data dan kebijakan akses diverifikasi. Halaman ini belum menampilkan data contoh sebagai data nyata.</p></section><div class="portal-actions"><button class="btn" type="button" data-category-nav="0">← Kembali ke dashboard</button></div>`}
+ function dppsContributionPage(){return `<div class="portal-title"><div><div class="eyebrow">DPPS · CONTRIBUTION TIMELINE</div><h2>Riwayat Kontribusi</h2><p class="lead">Rekam aktivitas organisasi yang tercatat atas akunmu. Halaman ini bersifat baca saja dan hanya menampilkan aktivitas milik akun DPPS yang sedang masuk.</p></div><span class="tag">${esc(member.unit==='putra'?'PUTRA':'PUTRI')}</span></div><section class="glass"><div class="portal-actions" style="display:flex;justify-content:space-between;align-items:center;gap:.75rem;flex-wrap:wrap"><div><div class="eyebrow">REKAM JEJAK ORGANISASI</div><h3 style="margin:.25rem 0">Linimasa kontribusi</h3></div><button class="btn" id="dpps-contribution-refresh" type="button">↻ Muat ulang</button></div><div id="dpps-contribution-summary" class="portal-note">Menghubungkan ke riwayat aktivitas…</div><div id="dpps-contribution-list">${empty('Memuat riwayat kontribusi…')}</div><p class="portal-note">Sumber data: riwayat perubahan progres program kerja. Catatan yang belum tersimpan dalam sistem tidak ditampilkan. Data program belum memiliki penanda periode, sehingga pemisahan historis antarperiode masih terbatas.</p></section><div class="portal-actions"><button class="btn" type="button" data-category-nav="0">← Kembali ke dashboard</button></div>`}
+ function bindDppsContribution(){
+  const box=main.querySelector('#dpps-contribution-list'),summary=main.querySelector('#dpps-contribution-summary'),refresh=main.querySelector('#dpps-contribution-refresh');
+  if(!box)return;
+  const statusName={0:'Belum dimulai',1:'Berjalan',2:'Selesai'};
+  const fmtDate=v=>{if(!v)return 'Waktu tidak tersedia';const d=new Date(v);return Number.isNaN(d.getTime())?esc(v):d.toLocaleString('id-ID',{day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'});};
+  async function load(){
+   box.innerHTML=empty('Memuat riwayat kontribusi…');
+   if(summary)summary.textContent='Mengambil catatan aktivitas milik akun DPPS…';
+   if(!mpkSupabase){box.innerHTML=empty('Koneksi Supabase tidak tersedia.');if(summary)summary.textContent='Koneksi database belum tersedia.';return;}
+   if(member.portalCategory!=='dpps'||!member.id||!['putra','putri'].includes(member.unit)){box.innerHTML=empty('Akun DPPS atau unit belum valid.');if(summary)summary.textContent='Akses tidak dapat ditentukan.';return;}
+   try{
+    const {data:history,error:historyError}=await mpkSupabase.from('proker_progress_history').select('program_id,changed_by,changed_at,old_data,new_data').eq('changed_by',member.id).order('changed_at',{ascending:false});
+    if(historyError)throw historyError;
+    const records=history||[];
+    if(!records.length){if(summary)summary.textContent='0 aktivitas tercatat · Unit '+(member.unit==='putra'?'Putra':'Putri');box.innerHTML=empty('Belum ada aktivitas kontribusi yang tercatat untuk akun ini.');return;}
+    const ids=[...new Set(records.map(r=>r.program_id).filter(Boolean))];
+    const {data:programs,error:programError}=await mpkSupabase.from('proker_programs').select('id,nama,unit,komisi,sop').in('id',ids).eq('unit',member.unit);
+    if(programError)throw programError;
+    const programMap=new Map((programs||[]).map(p=>[p.id,p]));
+    const own=records.filter(r=>programMap.has(r.program_id));
+    if(summary)summary.textContent=own.length+' aktivitas tercatat · '+new Set(own.map(r=>r.program_id)).size+' program · Unit '+(member.unit==='putra'?'Putra':'Putri')+' · hanya-baca';
+    if(!own.length){box.innerHTML=empty('Tidak ada aktivitas pada unit akun ini.');return;}
+    box.innerHTML=own.map(r=>{
+     const p=programMap.get(r.program_id),next=r.new_data&&typeof r.new_data==='object'?r.new_data:{},prev=r.old_data&&typeof r.old_data==='object'?r.old_data:{};
+     const status=Number.isInteger(Number(next.status))?statusName[Number(next.status)]||'Status tidak diketahui':'Status belum tercatat';
+     const sop=Array.isArray(p.sop)?p.sop:[],checked=Array.isArray(next.sop_checked)?next.sop_checked:[],total=sop.length;
+     const done=checked.filter(x=>Number.isInteger(Number(x))&&Number(x)>=0&&Number(x)<total).length;
+     const detail=total?`${done} dari ${total} langkah SOP ditandai selesai`:'Jumlah langkah SOP tidak tersedia';
+     const previous=prev.status!=null?`Status sebelumnya: ${esc(statusName[Number(prev.status)]||String(prev.status))}`:'Pencatatan progres pertama';
+     return `<article class="rowi" style="display:block;padding:1rem 0;border-bottom:1px solid var(--line,rgba(255,255,255,.1))"><div style="display:flex;justify-content:space-between;gap:.75rem;align-items:flex-start;flex-wrap:wrap"><div><div class="eyebrow">${esc(fmtDate(r.changed_at))}</div><h3 style="margin:.25rem 0">${esc(p.nama||'Program tanpa nama')}</h3><p style="margin:.25rem 0;color:var(--mute)">${esc(p.unit==='putra'?'Putra':'Putri')} · Komisi ${esc(p.komisi||'—')}</p></div><span class="tag">${esc(status.toUpperCase())}</span></div><p style="margin:.65rem 0">${esc(previous)} · ${esc(detail)}.</p></article>`;
+    }).join('');
+   }catch(err){console.error('Muat Riwayat Kontribusi DPPS:',err);box.innerHTML=empty('Riwayat kontribusi gagal dimuat. Periksa izin SELECT dan policy RLS.');if(summary)summary.textContent='Kesalahan: '+(err.message||'Tidak dapat mengambil data.');}
+  }
+  if(refresh)refresh.addEventListener('click',load);
+  load();
+ }
+ function categoryPageView(category,index){if(category==='dpps'&&index===0)return dppsAdvicePage();if(category==='dpps'&&index===1)return dppsProgramPage();if(category==='dpps'&&index===2)return dppsArchivePage();if(category==='dpps'&&index===3)return dppsContributionPage();const item=categoryPages[category]?.[index];if(!item)return empty('Halaman tidak ditemukan.');const label=category==='dpps'?'DPPS':'PURNA MPK';return `<div class="portal-title"><div><div class="eyebrow">${label} · RUANG KERJA</div><h2>${item[0]}</h2><p class="lead">${item[1]}</p></div><span class="tag">${esc(member.unit==='putra'?'PUTRA':member.unit==='putri'?'PUTRI':'UNIT')}</span></div><section class="glass category-page-intro"><div class="eyebrow">${label}</div><h3>${item[0]}</h3><p>${item[1]}</p></section><section class="glass"><div class="eyebrow">KONTEN RUANG</div><div class="portal-empty">${item[2]}</div><p class="portal-note">Konten akan diaktifkan setelah sumber data dan kebijakan akses diverifikasi. Halaman ini belum menampilkan data contoh sebagai data nyata.</p></section><div class="portal-actions"><button class="btn" type="button" data-category-nav="0">← Kembali ke dashboard</button></div>`}
  menu.push('Ruang Pertimbangan','Evaluasi Organisasi','Arsip Kebijakan','Riwayat Kontribusi','Perjalanan Organisasi','Dokumentasi Purna','Arsip Organisasi Purna','Jejaring Purna');
  views.push(()=>categoryPageView('dpps',0),()=>categoryPageView('dpps',1),()=>categoryPageView('dpps',2),()=>categoryPageView('dpps',3),()=>categoryPageView('purna',0),()=>categoryPageView('purna',1),()=>categoryPageView('purna',2),()=>categoryPageView('purna',3));
  menu.push('Kotak Masuk Nasihat DPPS');
